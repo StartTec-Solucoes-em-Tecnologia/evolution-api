@@ -1,5 +1,5 @@
 packages:
-  - '.'
+  - .
 
 # Intentionally skip baileys postinstall scripts (pnpm 10.x)
 ignoredBuiltDependencies:
