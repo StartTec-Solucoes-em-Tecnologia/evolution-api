@@ -10,6 +10,7 @@ prefer-workspace-packages: true
 link-workspace-packages: true
 allowBuilds:
   '@ffmpeg-installer/darwin-arm64': true
+  '@ffmpeg-installer/linux-x64': true
   '@prisma/client': true
   '@prisma/engines': true
   '@scarf/scarf': true
