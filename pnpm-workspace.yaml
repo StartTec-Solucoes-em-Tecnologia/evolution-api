@@ -1,30 +1,6 @@
 packages:
   - '.'
 
-# Allow lifecycle scripts for packages that need native builds / codegen
-# onlyBuiltDependencies: pnpm 10.x
-onlyBuiltDependencies:
-  - '@ffmpeg-installer/linux-x64'
-  - '@prisma/client'
-  - '@prisma/engines'
-  - '@scarf/scarf'
-  - esbuild
-  - prisma
-  - protobufjs
-  - sharp
-
-# allowBuilds: pnpm 11.x (replaces onlyBuiltDependencies / ignoredBuiltDependencies)
-allowBuilds:
-  '@ffmpeg-installer/linux-x64': true
-  '@prisma/client': true
-  '@prisma/engines': true
-  '@scarf/scarf': true
-  baileys: false
-  esbuild: true
-  prisma: true
-  protobufjs: true
-  sharp: true
-
 # Intentionally skip baileys postinstall scripts (pnpm 10.x)
 ignoredBuiltDependencies:
   - baileys
@@ -32,3 +8,13 @@ ignoredBuiltDependencies:
 # pnpm workspace configuration
 prefer-workspace-packages: true
 link-workspace-packages: true
+allowBuilds:
+  '@ffmpeg-installer/darwin-arm64': true
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@scarf/scarf': true
+  baileys: true
+  esbuild: true
+  prisma: true
+  protobufjs: true
+  sharp: true
