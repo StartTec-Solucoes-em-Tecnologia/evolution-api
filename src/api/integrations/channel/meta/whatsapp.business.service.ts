@@ -1050,6 +1050,57 @@ export class BusinessStartupService extends ChannelStartupService {
           return await this.post(content, 'messages');
         }
         if (message['buttons']) {
+          const ctaButton = message['buttons'].find(
+            (button) => button?.type === 'cta_url' && button.displayText && button.url,
+          );
+
+          if (ctaButton) {
+            const displayText = String(ctaButton.displayText).slice(0, 20);
+            const url = String(ctaButton.url);
+            const bodyText = String(message['text'] || displayText).slice(0, 1024);
+            content = {
+              messaging_product: 'whatsapp',
+              recipient_type: 'individual',
+              to: number.replace(/\D/g, ''),
+              type: 'interactive',
+              interactive: {
+                type: 'cta_url',
+                body: {
+                  text: bodyText,
+                },
+                ...(message['footer'] ? { footer: { text: String(message['footer']).slice(0, 60) } } : {}),
+                action: {
+                  name: 'cta_url',
+                  parameters: {
+                    display_text: displayText,
+                    url,
+                  },
+                },
+              },
+            };
+            if (quoted) {
+              content.context = { message_id: quoted.id };
+            }
+            message = {
+              conversation: bodyText,
+              interactiveMessage: {
+                body: { text: bodyText },
+                nativeFlowMessage: {
+                  buttons: [
+                    {
+                      name: 'cta_url',
+                      buttonParamsJson: JSON.stringify({
+                        display_text: displayText,
+                        url,
+                      }),
+                    },
+                  ],
+                },
+              },
+            };
+            return await this.post(content, 'messages');
+          }
+
           content = {
             messaging_product: 'whatsapp',
             recipient_type: 'individual',
@@ -1068,7 +1119,7 @@ export class BusinessStartupService extends ChannelStartupService {
           quoted ? (content.context = { message_id: quoted.id }) : content;
           let formattedText = '';
           for (const item of message['buttons']) {
-            formattedText += `▶️ ${item.reply?.title}\n`;
+            formattedText += `▶️ ${item.reply?.title ?? item.displayText}\n`;
           }
           message = { conversation: `${message['text'] || 'Select'}\n` + formattedText };
           return await this.post(content, 'messages');
@@ -1136,7 +1187,7 @@ export class BusinessStartupService extends ChannelStartupService {
       const messageRaw: any = {
         key: { fromMe: true, id: messageSent?.messages[0]?.id, remoteJid: createJid(number) },
         message: this.convertMessageToRaw(message, content),
-        messageType: this.renderMessageType(content.type),
+        messageType: message?.interactiveMessage ? 'interactiveMessage' : this.renderMessageType(content.type),
         messageTimestamp: (messageSent?.messages[0]?.timestamp as number) || Math.round(new Date().getTime() / 1000),
         instanceId: this.instanceId,
         webhookUrl,
@@ -1418,21 +1469,50 @@ export class BusinessStartupService extends ChannelStartupService {
 
   public async buttonMessage(data: SendButtonsDto) {
     const embeddedMedia: any = {};
+    const urlButtons = data.buttons.filter((btn) => btn.type === 'url');
+    const otherButtons = data.buttons.filter((btn) => btn.type !== 'url');
 
-    const btnItems = {
-      text: data.buttons.map((btn) => btn.displayText),
-      ids: data.buttons.map((btn) => btn.id),
-    };
+    if (urlButtons.length > 0 && otherButtons.length > 0) {
+      throw new BadRequestException('URL buttons cannot be mixed with reply buttons');
+    }
 
-    if (!arrayUnique(btnItems.text) || !arrayUnique(btnItems.ids)) {
-      throw new BadRequestException('Button texts cannot be repeated', 'Button IDs cannot be repeated.');
+    if (urlButtons.length > 1) {
+      throw new BadRequestException('Only one URL button is allowed');
+    }
+
+    if (urlButtons.length === 1) {
+      const displayText = urlButtons[0].displayText?.trim();
+      const url = urlButtons[0].url?.trim();
+      if (!displayText || !url) {
+        throw new BadRequestException('URL button requires displayText and url');
+      }
+      if (!/^https:\/\//i.test(url)) {
+        throw new BadRequestException('URL button requires an https url');
+      }
+    } else {
+      const btnItems = {
+        text: data.buttons.map((btn) => btn.displayText),
+        ids: data.buttons.map((btn) => btn.id),
+      };
+
+      if (!arrayUnique(btnItems.text) || !arrayUnique(btnItems.ids)) {
+        throw new BadRequestException('Button texts cannot be repeated', 'Button IDs cannot be repeated.');
+      }
     }
 
     return await this.sendMessageWithTyping(
       data.number,
       {
-        text: !embeddedMedia?.mediaKey ? data.title : undefined,
+        text: !embeddedMedia?.mediaKey ? data.title || data.description : undefined,
+        footer: data.footer,
         buttons: data.buttons.map((button) => {
+          if (button.type === 'url') {
+            return {
+              type: 'cta_url',
+              displayText: button.displayText?.trim(),
+              url: button.url?.trim(),
+            };
+          }
           return {
             type: 'reply',
             reply: {
