@@ -18,6 +18,7 @@ COPY ./pnpm-lock.yaml ./
 COPY ./pnpm-workspace.yaml ./
 COPY ./tsconfig.json ./
 COPY ./tsup.config.ts ./
+COPY ./patches ./patches
 
 # Install dependencies with frozen lockfile for reproducible builds
 RUN pnpm install --frozen-lockfile
